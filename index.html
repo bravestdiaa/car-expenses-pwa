@@ -1037,7 +1037,7 @@
                 }
                 if (mode === 'merge' && added === 0) showToast('كل المصاريف موجودة بالفعل');
                 else if (mode === 'merge' && skipped > 0) showToast('تم استرجاع ' + countText(added) + ' وتخطي ' + skipped + ' مكررة');
-                else if (kept > 0) showToast('تم استرجاع ' + countText(added) + '، و' + countText(kept) + ' على الموبايل مش في الشيت (اتحاول رفعهم تاني)');
+                else if (kept > 0) showToast('تم استرجاع ' + countText(added) + '، و' + countText(kept) + ' على الموبايل مش في الشيت (هنحاول نرفعهم تاني)');
                 else showToast('تم استرجاع ' + countText(added));
             }
             async function handleRestoreFile(file) {
