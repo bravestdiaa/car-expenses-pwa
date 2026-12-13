@@ -1,4 +1,4 @@
-const CACHE_NAME = 'car-expenses-v2';
+const CACHE_NAME = 'car-expenses-v3';
 const URLS_TO_CACHE = [
   './',
   './index.html',

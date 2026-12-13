@@ -218,6 +218,21 @@
         </div>
     </div>
 
+    <!-- تنبيه قبل «استبدال» من نسخة احتياطية -->
+    <div id="replaceWarnModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs" role="dialog" aria-modal="true">
+        <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /></svg>
+            </div>
+            <h3 class="text-lg font-extrabold text-slate-900 mb-2">استبدال البيانات الحالية؟</h3>
+            <p id="replaceWarnText" class="text-sm text-slate-500 mb-6"></p>
+            <div class="flex flex-col gap-3">
+                <button id="replaceWarnConfirmBtn" type="button" class="w-full py-3 px-4 rounded-2xl font-bold text-white bg-rose-500 hover:bg-rose-600 transition-all">أيوه، استبدل</button>
+                <button id="replaceWarnCancelBtn" type="button" class="w-full py-3 px-4 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
     <!-- نافذة المزامنة مع جوجل شيتس -->
     <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto" role="dialog" aria-modal="true">
         <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl text-center my-auto">
@@ -989,10 +1004,18 @@
                     saveSettings();
                 }
                 const before = transactions.slice();
-                let added = 0, skipped = 0;
+                const incomingIds = new Set(incoming.map((t) => t.id));
+                const localOnly = transactions.filter((t) => !incomingIds.has(t.id));
+                let added = 0, skipped = 0, kept = 0;
                 if (mode === 'replace') {
-                    transactions = incoming.slice();
                     added = incoming.length;
+                    if (source === 'sheet') {
+                        // الصفوف اللي على الموبايل ومش في الشيت (يعني عمرها ما وصلت) بتفضل زي ما هي
+                        transactions = sortByDateDesc(incoming.slice().concat(localOnly));
+                        kept = localOnly.length;
+                    } else {
+                        transactions = incoming.slice();
+                    }
                 } else {
                     const merged = transactions.slice();
                     for (const tx of incoming) {
@@ -1004,14 +1027,17 @@
                 saveTransactions();
                 updateUI();
                 closeRestoreModal();
-                if (source !== 'sheet') {
-                    const keepIds = new Set(transactions.map((t) => t.id));
-                    before.forEach((t) => { if (!keepIds.has(t.id)) syncEnqueue({ kind: 'delete', id: t.id }); });
+                if (source === 'sheet') {
+                    // اللي فضل على الموبايل ومش في الشيت بيرجع للطابور ويتحاول يترفع تاني
+                    if (mode === 'replace') localOnly.forEach((t) => syncEnqueue({ kind: 'upsert', tx: t }));
+                } else {
+                    // الاسترجاع من ملف مايحذفش أي حاجة من الشيت: بنرفع اللي في النسخة بس، ومفيش أي deletes
                     const beforeIds = new Set(before.map((t) => t.id));
                     transactions.forEach((t) => { if (mode === 'replace' || !beforeIds.has(t.id)) syncEnqueue({ kind: 'upsert', tx: t }); });
                 }
                 if (mode === 'merge' && added === 0) showToast('كل المصاريف موجودة بالفعل');
                 else if (mode === 'merge' && skipped > 0) showToast('تم استرجاع ' + countText(added) + ' وتخطي ' + skipped + ' مكررة');
+                else if (kept > 0) showToast('تم استرجاع ' + countText(added) + '، و' + countText(kept) + ' على الموبايل مش في الشيت (اتحاول رفعهم تاني)');
                 else showToast('تم استرجاع ' + countText(added));
             }
             async function handleRestoreFile(file) {
@@ -1096,11 +1122,31 @@
                 restoreFileInput.value = ''; // نفس الملف يتقبل تاني
                 handleRestoreFile(f);
             });
+            function closeReplaceWarn() {
+                const m = $('replaceWarnModal');
+                m.classList.add('hidden'); m.classList.remove('flex');
+            }
             $('restoreMergeBtn').addEventListener('click', () => applyRestore('merge'));
-            $('restoreReplaceBtn').addEventListener('click', () => applyRestore('replace'));
+            $('restoreReplaceBtn').addEventListener('click', () => {
+                // الاستبدال من نسخة احتياطية قديمة بيشيل من الموبايل اللي مش موجود فيها، فلازم تنبيه الأول
+                if (pendingRestoreSource !== 'file' || transactions.length === 0) { applyRestore('replace'); return; }
+                const incomingIds = new Set((pendingRestore || []).map((t) => t.id));
+                const dropped = transactions.filter((t) => !incomingIds.has(t.id)).length;
+                if (dropped === 0) { applyRestore('replace'); return; }
+                $('replaceWarnText').textContent = 'هيتشال من الموبايل ' + countText(dropped) + ' مش موجودين في النسخة الاحتياطية. مفيش أي حاجة هتتمسح من الشيت.';
+                const m = $('replaceWarnModal');
+                m.classList.remove('hidden'); m.classList.add('flex');
+            });
+            $('replaceWarnConfirmBtn').addEventListener('click', () => { closeReplaceWarn(); applyRestore('replace'); });
+            $('replaceWarnCancelBtn').addEventListener('click', closeReplaceWarn);
+            $('replaceWarnModal').addEventListener('click', (e) => { if (e.target === $('replaceWarnModal')) closeReplaceWarn(); });
             $('restoreCancelBtn').addEventListener('click', closeRestoreModal);
             restoreModal.addEventListener('click', (e) => { if (e.target === restoreModal) closeRestoreModal(); });
-            document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !restoreModal.classList.contains('hidden')) closeRestoreModal(); });
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                if (!$('replaceWarnModal').classList.contains('hidden')) { closeReplaceWarn(); return; }
+                if (!restoreModal.classList.contains('hidden')) closeRestoreModal();
+            });
             try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
 
             /* ==================== المزامنة مع جوجل شيتس ==================== */
@@ -1110,6 +1156,9 @@
             const SYNC_SHEET_KEY = SYNC_PREFIX + 'sheet';
             const SYNC_QUEUE_KEY = SYNC_PREFIX + 'queue';
             const SYNC_LAST_KEY = SYNC_PREFIX + 'last';
+            const SYNC_REJECT_KEY = SYNC_PREFIX + 'reject';
+            // المصروف اللي الشيت رفضه بيفضل في الطابور، ومايتعادش إرساله مع كل محاولة كل دقيقة
+            const SYNC_REJECT_RETRY_MS = 30 * 60 * 1000;
             // رابط الشيت الجاهز داخل التطبيق (يتحط وقت البناء): لا يفيد وحده، كل طلب يحتاج كلمة سر أو كود ربط
             const BUILTIN_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxVoIbAcjJrFBK5DFVgpkIamKP1db0Xk6lR9w3fQr1yRYC3oN3Iy80viv9riw9ebAY/exec';
             const MIN_PASSWORD_LENGTH = 8;
@@ -1118,6 +1167,8 @@
             let syncUrl = '', syncToken = '', syncSheet = '';
             let syncHasPassword = null;
             let syncQueue = [];
+            // المصاريف اللي الشيت رفضها: id → { error, at }
+            let syncRejects = {};
             let syncBusy = false;
             let syncState = 'idle';
             let syncAuthFailed = false;
@@ -1182,10 +1233,31 @@
                     syncSheet = validSheetUrl(storedSheet) ? storedSheet : '';
                     const q = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
                     syncQueue = Array.isArray(q) ? q : [];
-                } catch (e) { syncQueue = []; }
+                    const rj = JSON.parse(localStorage.getItem(SYNC_REJECT_KEY) || '{}');
+                    syncRejects = rj && typeof rj === 'object' && !Array.isArray(rj) ? rj : {};
+                } catch (e) { syncQueue = []; syncRejects = {}; }
                 refreshOpenSheetUi();
             }
             function persistSyncQueue() { try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(syncQueue)); } catch (e) {} }
+            function persistSyncRejects() { try { localStorage.setItem(SYNC_REJECT_KEY, JSON.stringify(syncRejects)); } catch (e) {} }
+            const SYNC_REJECT_REASONS = {
+                bad_car: 'العربية مش معروفة',
+                bad_category: 'النوع مش معروف',
+                bad_amount: 'المبلغ غلط',
+                bad_id: 'المعرف غلط',
+                bad_record: 'البيانات ناقصة'
+            };
+            function syncRejectIds() { return Object.keys(syncRejects || {}); }
+            function syncRejectReason() {
+                const ids = syncRejectIds();
+                const first = ids.length ? (syncRejects[ids[0]] || {}) : {};
+                return SYNC_REJECT_REASONS[first.error] || 'الشيت رفضه';
+            }
+            function syncRejectText() {
+                const n = syncRejectIds().length;
+                if (!n) return 'تم الحفظ في الشيت';
+                return countText(n) + ' مش راجع للشيت (' + syncRejectReason() + ')';
+            }
             function forSheet(t) {
                 return { id: t.id, car: t.car, category: t.category, amount: t.amount, title: t.title || '', date: t.date || '', method: t.method || '',
                     odometer: t.odometer || null, liters: t.category === 'fuel' ? (t.liters || null) : null, fullTank: t.category === 'fuel' ? t.fullTank !== false : false };
@@ -1194,6 +1266,8 @@
             function syncEnqueue(op) {
                 if (!syncConfigured()) return;
                 const id = opId(op);
+                // أي تعديل أو حذف على المصروف بيلغي الرفض القديم، فالمحاولة الجديدة تروح للشيت فوراً
+                if (syncRejects[id]) { delete syncRejects[id]; persistSyncRejects(); }
                 syncQueue = syncQueue.filter((o) => opId(o) !== id);
                 syncQueue.push(op.kind === 'upsert' ? { kind: 'upsert', tx: forSheet(op.tx) } : { kind: 'delete', id: id });
                 persistSyncQueue();
@@ -1209,7 +1283,8 @@
                     sending: ['bg-amber-400', 'text-slate-500', 'جاري الحفظ في الشيت…'],
                     offline: ['bg-amber-400', 'text-amber-700', 'في انتظار النت' + (pending ? ' (' + pending + ')' : '')],
                     error: ['bg-amber-400', 'text-amber-700', 'تعذر الحفظ في الشيت، سنحاول لاحقاً'],
-                    auth: ['bg-rose-500', 'text-rose-600', 'الربط محتاج يتجدد، اضغط هنا']
+                    auth: ['bg-rose-500', 'text-rose-600', 'الربط محتاج يتجدد، اضغط هنا'],
+                    rejected: ['bg-rose-500', 'text-rose-600', syncRejectText()]
                 };
                 const m = map[state] || map.saved;
                 syncDotEl.className = 'w-1.5 h-1.5 rounded-full ' + m[0];
@@ -1222,7 +1297,9 @@
                 let last = '';
                 try { last = localStorage.getItem(SYNC_LAST_KEY) || ''; } catch (e) {}
                 const parts = [];
-                if (syncQueue.length > 0) parts.push('بانتظار الحفظ: ' + countText(syncQueue.length));
+                const rejectN = syncRejectIds().length;
+                if (syncQueue.length > 0 && rejectN === 0) parts.push('بانتظار الحفظ: ' + countText(syncQueue.length));
+                if (rejectN > 0) parts.push(countText(rejectN) + ' مش راجع للشيت: ' + syncRejectReason());
                 if (last) {
                     try { parts.push('آخر حفظ: ' + new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(last))); } catch (e) {}
                 }
@@ -1254,24 +1331,46 @@
             }
             async function syncFlush() {
                 if (!syncConfigured() || syncBusy) return;
-                if (syncQueue.length === 0) { setSyncState(syncAuthFailed ? 'auth' : 'saved'); return; }
+                if (syncQueue.length === 0) { setSyncState(syncAuthFailed ? 'auth' : (syncRejectIds().length ? 'rejected' : 'saved')); return; }
                 if (syncAuthFailed) { setSyncState('auth'); return; }
                 if (navigator.onLine === false) { setSyncState('offline'); return; }
                 syncBusy = true;
                 setSyncState('sending');
                 try {
-                    while (syncQueue.length > 0) {
-                        const batch = syncQueue.slice(0, SYNC_BATCH);
-                        await syncRequest({
+                    // المرفوض حديثاً مابيتبعتش تاني غير بعد SYNC_REJECT_RETRY_MS أو لما المستخدم يدوس «حفظ الآن»
+                    const now0 = Date.now();
+                    const held = new Set(syncRejectIds().filter((id) => now0 - Number((syncRejects[id] || {}).at || 0) < SYNC_REJECT_RETRY_MS));
+                    while (true) {
+                        const batch = syncQueue.filter((o) => !held.has(opId(o))).slice(0, SYNC_BATCH);
+                        if (batch.length === 0) break;
+                        const data = await syncRequest({
                             action: 'sync',
                             upserts: batch.filter((o) => o.kind === 'upsert').map((o) => o.tx),
                             deletes: batch.filter((o) => o.kind === 'delete').map((o) => o.id)
                         });
-                        syncQueue = syncQueue.filter((o) => batch.indexOf(o) === -1);
+                        // السيرفر الجديد بيرجع قايمة اللي رفضه (rejected). السيرفر القديم مابيرجعهاش،
+                        // وفي الحالة دي السلوك زي ما هو: الدفعة كلها بتتشال من الطابور.
+                        const rejected = (data && Array.isArray(data.rejected)) ? data.rejected : [];
+                        const now = Date.now();
+                        rejected.forEach((r) => {
+                            const id = r && r.id != null ? String(r.id) : '';
+                            if (!id) return;
+                            held.add(id);
+                            syncRejects[id] = { error: String((r && r.error) || ''), at: now };
+                        });
+                        if (rejected.length) persistSyncRejects();
+                        let cleared = false;
+                        batch.forEach((o) => {
+                            const id = opId(o);
+                            if (!held.has(id) && syncRejects[id]) { delete syncRejects[id]; cleared = true; }
+                        });
+                        if (cleared) persistSyncRejects();
+                        // المرفوض بيفضل في الطابور، والباقي بيتشال
+                        syncQueue = syncQueue.filter((o) => batch.indexOf(o) === -1 || held.has(opId(o)));
                         persistSyncQueue();
                     }
                     try { localStorage.setItem(SYNC_LAST_KEY, new Date().toISOString()); } catch (e) {}
-                    setSyncState('saved');
+                    setSyncState(syncRejectIds().length ? 'rejected' : 'saved');
                 } catch (err) {
                     if (err.code === 'bad_token') { syncAuthFailed = true; setSyncState('auth'); }
                     else if (err.code === 'network') setSyncState(navigator.onLine === false ? 'offline' : 'error');
@@ -1541,7 +1640,7 @@
             }
 
             syncOpenBtn.addEventListener('click', openSyncModal);
-            syncStatusEl.addEventListener('click', () => { if (syncState === 'auth') openSyncModal(); });
+            syncStatusEl.addEventListener('click', () => { if (syncState === 'auth' || syncState === 'rejected') openSyncModal(); });
             syncSaveBtn.addEventListener('click', connectSync);
             syncLoginBtn.addEventListener('click', loginWithPassword);
             syncLoginPasswordInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loginWithPassword(); } });
@@ -1553,6 +1652,8 @@
             syncNowBtn.addEventListener('click', () => {
                 syncAuthFailed = false;
                 if (syncQueue.length === 0) { showToast('كل المصاريف محفوظة في الشيت'); return; }
+                // «حفظ الآن» بيلغي الانتظار وبيحاول يرفع المرفوض تاني فوراً
+                syncRejects = {}; persistSyncRejects();
                 syncFlush();
                 closeSyncModal();
             });
