@@ -73,6 +73,10 @@
                         <span id="syncStatusText"></span>
                     </span>
                 </div>
+                <button id="trashBtn" type="button" class="hidden mt-1 inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-500 hover:text-slate-800 px-1 py-1 rounded-lg transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    <span>سلة المحذوفات <span id="trashCount"></span></span>
+                </button>
                 <a id="openSheetBtn" class="hidden mt-1 inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-700 hover:text-emerald-900 px-1 py-1 rounded-lg transition-colors">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
                     <span>افتح الشيت</span>
@@ -218,6 +222,16 @@
         </div>
     </div>
 
+    <!-- سلة المحذوفات -->
+    <div id="trashModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs" role="dialog" aria-modal="true">
+        <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl max-h-[85vh] flex flex-col">
+            <h3 class="text-lg font-extrabold text-slate-900 mb-1 text-center">سلة المحذوفات</h3>
+            <p class="text-xs text-slate-400 text-center mb-4">اللي بتمسحه بيفضل هنا 30 يوم، وتقدر ترجّعه.</p>
+            <div id="trashList" class="flex-1 overflow-y-auto flex flex-col gap-2 mb-4"></div>
+            <button id="trashCloseBtn" type="button" class="w-full py-3 px-4 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all">إغلاق</button>
+        </div>
+    </div>
+
     <!-- تنبيه قبل «استبدال» من نسخة احتياطية -->
     <div id="replaceWarnModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs" role="dialog" aria-modal="true">
         <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl text-center">
@@ -274,7 +288,7 @@
             </div>
 
             <div id="syncActiveView" class="hidden">
-                <p class="text-sm text-slate-500 mb-1">المزامنة شغالة. أي إضافة أو تعديل أو حذف بيتحفظ في الشيت لوحده.</p>
+                <p class="text-sm text-slate-500 mb-1">المزامنة شغالة. أي إضافة أو تعديل أو حذف بيتحفظ في الشيت لوحده، والتغييرات اللي من الأجهزة التانية بتوصلك لوحدها.</p>
                 <p id="syncActiveInfo" class="text-xs font-semibold text-slate-400 mb-4"></p>
                 <p id="syncActiveError" class="hidden text-xs font-bold text-rose-600 mb-3"></p>
 
@@ -294,7 +308,7 @@
             </div>
             <div id="syncActiveButtons" class="hidden flex flex-col gap-3">
                 <a id="openSheetModalBtn" class="hidden w-full py-3 px-4 rounded-2xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all text-center">افتح الشيت</a>
-                <button id="syncRestoreBtn" type="button" class="w-full py-3 px-4 rounded-2xl font-bold text-white bg-slate-900 hover:bg-slate-700 transition-all">استرجاع من الشيت</button>
+                <button id="syncRestoreBtn" type="button" class="w-full py-3 px-4 rounded-2xl font-bold text-white bg-slate-900 hover:bg-slate-700 transition-all">حدّث دلوقتي</button>
                 <button id="syncNowBtn" type="button" class="w-full py-3 px-4 rounded-2xl font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-all">حفظ الآن</button>
                 <button id="syncDisconnectBtn" type="button" class="w-full py-3 px-4 rounded-2xl font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 transition-all">فصل المزامنة</button>
                 <button id="syncCloseBtn" type="button" class="w-full py-2 px-4 rounded-2xl text-sm font-bold text-slate-400 hover:text-slate-600 transition-all">إغلاق</button>
@@ -302,8 +316,86 @@
         </div>
     </div>
 
-    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white text-xs sm:text-sm font-bold px-5 py-3 rounded-2xl shadow-xl transition-all text-center w-max max-w-[92vw]">تم الحفظ</div>
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-3 bg-slate-900 text-white text-xs sm:text-sm font-bold px-5 py-3 rounded-2xl shadow-xl transition-all text-center w-max max-w-[92vw]"><span id="toastText">تم الحفظ</span><button id="toastAction" type="button" class="hidden text-amber-300 underline underline-offset-2"></button></div>
 
+    <script>
+        /* CARSYNC-START: منطق دمج الأجهزة (بدون واجهة): آخر تعديل يكسب، والمحذوف مايرجعش */
+        window.CarSync = (function () {
+            var TOMB_KEEP_MS = 90 * 24 * 60 * 60 * 1000;
+            var TRASH_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+            function stamp(t) { var n = Number(t && t.updatedAt); return isFinite(n) && n > 0 ? n : 0; }
+            function cleanTombs(obj, now) {
+                var out = {};
+                Object.keys(obj || {}).forEach(function (id) {
+                    var at = Number(obj[id]);
+                    if (id && isFinite(at) && at > 0 && (!now || now - at <= TOMB_KEEP_MS)) out[id] = at;
+                });
+                return out;
+            }
+            /**
+             * يدمج اللي في الشيت مع اللي على الجهاز بالمعرف.
+             * - local/remote: مصفوفات مصاريف. localTombs: {id: وقت الحذف}. remoteTombs: [{id, at}].
+             * - الحذف بيتنفذ بس لما الشيت يقول صراحة إنه اتحذف (سجل حذف)، مش لمجرد إن المصروف مش موجود فيه.
+             * - لو المصروف اتعدّل بعد وقت الحذف، التعديل يكسب.
+             * يرجّع: transactions, tombs, trashed (اتشالوا من الجهاز بسبب حذف من جهاز تاني)،
+             * push (معرفات لازم تترفع للشيت)، pushDel ([{id, at}] حذف لازم يترفع للشيت)،
+             * added/updated/removed (عدّادات للعرض).
+             */
+            function merge(local, localTombs, remote, remoteTombs, now) {
+                var out = {};
+                var order = [];
+                (local || []).forEach(function (t) { if (t && t.id != null && !(String(t.id) in out)) { out[String(t.id)] = t; order.push(String(t.id)); } });
+                var tombs = cleanTombs(localTombs, now);
+                var trashed = [], push = [], pushDel = [];
+                var added = 0, updated = 0, removed = 0;
+                (remoteTombs || []).forEach(function (rt) {
+                    var id = rt && rt.id != null ? String(rt.id) : '';
+                    var at = Number(rt && rt.at);
+                    if (!id || !isFinite(at) || at <= 0) return;
+                    var cur = out[id];
+                    if (cur && stamp(cur) > at) {
+                        // تعديل أحدث من الحذف: يكسب، ويترفع علشان يرجّع الصف
+                        if (push.indexOf(id) === -1) push.push(id);
+                        if (tombs[id] !== undefined && tombs[id] <= stamp(cur)) delete tombs[id];
+                        return;
+                    }
+                    if (cur) { delete out[id]; trashed.push({ tx: cur, at: at }); removed++; }
+                    if (!(tombs[id] > at)) tombs[id] = at;
+                });
+                (remote || []).forEach(function (r) {
+                    if (!r || r.id == null) return;
+                    var id = String(r.id);
+                    var lt = tombs[id];
+                    if (lt !== undefined) {
+                        if (stamp(r) > lt) { delete tombs[id]; out[id] = r; if (order.indexOf(id) === -1) order.push(id); added++; }
+                        else pushDel.push({ id: id, at: lt }); // الشيت لسه شايفه، والحذف لازم يوصله
+                        return;
+                    }
+                    var cur = out[id];
+                    if (!cur) { out[id] = r; if (order.indexOf(id) === -1) order.push(id); added++; }
+                    else if (stamp(r) > stamp(cur)) { out[id] = r; updated++; }
+                    else if (stamp(cur) > stamp(r)) { if (push.indexOf(id) === -1) push.push(id); }
+                });
+                var list = [];
+                order.forEach(function (id) { if (out[id]) list.push(out[id]); });
+                return { transactions: list, tombs: tombs, trashed: trashed, push: push, pushDel: pushDel, added: added, updated: updated, removed: removed };
+            }
+            /** يفصل المصاريف اللي اتحذفت قبل كده (متعدّلتش بعد الحذف) عن الباقي، علشان ما نرجّعهاش ولا نرفعها */
+            function splitTombstoned(list, tombs) {
+                var ok = [], blocked = [];
+                (list || []).forEach(function (t) {
+                    var at = tombs && tombs[String(t.id)];
+                    if (at !== undefined && stamp(t) <= at) blocked.push(t); else ok.push(t);
+                });
+                return { ok: ok, blocked: blocked };
+            }
+            function cleanTrash(trash, now) {
+                return (trash || []).filter(function (e) { return e && e.tx && now - Number(e.at) <= TRASH_KEEP_MS; }).slice(0, 500);
+            }
+            return { merge: merge, splitTombstoned: splitTombstoned, cleanTombs: cleanTombs, cleanTrash: cleanTrash, stamp: stamp, TOMB_KEEP_MS: TOMB_KEEP_MS, TRASH_KEEP_MS: TRASH_KEEP_MS };
+        })();
+        /* CARSYNC-END */
+    </script>
     <script>
         /* ==================== الحسابات (بدون واجهة) ==================== */
         window.CarCalc = (function () {
@@ -391,6 +483,9 @@
             const STORAGE_KEY = 'car_expenses_v1';
             const SETTINGS_KEY = 'car_expenses_settings_v1';
             const VIEW_KEY = 'car_expenses_view';
+            const TOMB_KEY = 'car_expenses_tombs';
+            const TRASH_KEY = 'car_expenses_trash';
+            const CLOCK_KEY = 'car_expenses_clock';
             const CARS = { lada: 'لادا', logan: 'لوجان' };
             const CARS_THE = { lada: 'اللادا', logan: 'اللوجان' };
             const CAR_KEYS = ['lada', 'logan'];
@@ -415,6 +510,9 @@
             const DEFAULT_INTERVALS = { lada: 5000, logan: 10000 };
 
             let transactions = [];
+            let tombs = {};      // معرفات المصاريف اللي اتحذفت: {id: وقت الحذف}. بتمنع رجوعها من أي جهاز
+            let trash = [];      // سلة المحذوفات (30 يوم): [{tx, at}]
+            let clockOffset = 0; // الفرق بين ساعة الجهاز وساعة الشيت، علشان ترتيب التعديلات يبقى سليم
             let settings = { oilInterval: Object.assign({}, DEFAULT_INTERVALS) };
             let view = 'lada';
             let categoryFilter = 'all';
@@ -436,6 +534,8 @@
             const categoryFilterEl = $('categoryFilter');
             const clearAllBtn = $('clearAllBtn');
             const toastEl = $('toast');
+            const toastTextEl = $('toastText');
+            const toastActionEl = $('toastAction');
             const amountInput = $('amountInput');
             const litersInput = $('litersInput');
             const fullTankInput = $('fullTankInput');
@@ -454,6 +554,15 @@
                     transactions = Array.isArray(saved) ? saved.map(sanitizeTransaction).filter(Boolean) : [];
                 } catch (e) { transactions = []; }
                 try {
+                    const tb = JSON.parse(localStorage.getItem(TOMB_KEY) || '{}');
+                    tombs = CarSync.cleanTombs(tb && typeof tb === 'object' && !Array.isArray(tb) ? tb : {}, Date.now());
+                } catch (e) { tombs = {}; }
+                try {
+                    const tr = JSON.parse(localStorage.getItem(TRASH_KEY) || '[]');
+                    trash = CarSync.cleanTrash(Array.isArray(tr) ? tr.map((e) => { const tx = sanitizeTransaction(e && e.tx); return tx ? { tx: tx, at: Number(e.at) || 0, tombAt: Number(e.tombAt) || 0 } : null; }).filter(Boolean) : [], Date.now());
+                } catch (e) { trash = []; }
+                try { clockOffset = Number(localStorage.getItem(CLOCK_KEY)) || 0; } catch (e) { clockOffset = 0; }
+                try {
                     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
                     if (s && s.oilInterval) CAR_KEYS.forEach((c) => { const n = Number(s.oilInterval[c]); if (n > 0) settings.oilInterval[c] = n; });
                 } catch (e) {}
@@ -466,6 +575,8 @@
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions)); }
                 catch (e) { showToast('مساحة التخزين ممتلئة؛ تم الحفظ مؤقتاً في هذه الجلسة'); }
             }
+            function saveTombs() { try { localStorage.setItem(TOMB_KEY, JSON.stringify(tombs)); } catch (e) {} }
+            function saveTrash() { try { localStorage.setItem(TRASH_KEY, JSON.stringify(trash)); } catch (e) {} }
             function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
             function toEnglishDigits(s) {
                 return String(s == null ? '' : s)
@@ -500,11 +611,30 @@
                 } catch (e) { return k; }
             }
             function escapeHTML(str) { const d = document.createElement('div'); d.textContent = str == null ? '' : String(str); return d.innerHTML; }
-            function showToast(message) {
-                toastEl.textContent = message;
+            let toastActionFn = null;
+            function showToast(message, action) {
+                toastTextEl.textContent = message;
+                toastActionFn = action && action.fn ? action.fn : null;
+                toastActionEl.textContent = action && action.label ? action.label : '';
+                toastActionEl.classList.toggle('hidden', !toastActionFn);
                 toastEl.classList.remove('hidden');
+                toastEl.classList.add('flex');
                 clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
+                toastTimer = setTimeout(() => { toastEl.classList.add('hidden'); toastEl.classList.remove('flex'); toastActionFn = null; }, toastActionFn ? 7000 : 2600);
+            }
+            toastActionEl.addEventListener('click', () => {
+                const fn = toastActionFn;
+                toastActionFn = null;
+                toastEl.classList.add('hidden'); toastEl.classList.remove('flex');
+                if (fn) fn();
+            });
+            // ساعة التطبيق: ساعة الجهاز + فرقها عن ساعة الشيت (علشان آخر تعديل يتحدد صح حتى لو ساعة الجهاز مظبوطة غلط)
+            function nowMs() { return Date.now() + clockOffset; }
+            function noteServerTime(t) {
+                const n = Number(t);
+                if (!isFinite(n) || n <= 0) return;
+                clockOffset = Math.round(n - Date.now());
+                try { localStorage.setItem(CLOCK_KEY, String(clockOffset)); } catch (e) {}
             }
             function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
             function sortByDateDesc(list) {
@@ -703,6 +833,7 @@
                 renderFilter();
                 renderList();
                 clearAllBtn.classList.toggle('hidden', transactions.length === 0);
+                refreshTrashUi();
                 refreshDataToolsState();
             }
 
@@ -786,7 +917,8 @@
                     method: form.method || '',
                     odometer: odo ? Math.round(odo) : null,
                     liters: liters ? Math.round(liters * 100) / 100 : null,
-                    fullTank: form.category === 'fuel' ? !!fullTankInput.checked : false
+                    fullTank: form.category === 'fuel' ? !!fullTankInput.checked : false,
+                    updatedAt: nowMs()
                 };
                 const wasEdit = !!editingId;
                 if (wasEdit) {
@@ -801,13 +933,82 @@
                 updateUI();
                 showToast(wasEdit ? 'تم حفظ التعديل' : 'تم تسجيل المصروف');
             }
-            function deleteTransaction(id) {
-                transactions = transactions.filter((t) => t.id !== id);
-                saveTransactions();
-                syncEnqueue({ kind: 'delete', id: id });
-                updateUI();
-                showToast('تم حذف المصروف');
+            // حذف مصروف: بيتسجّل كـ«محذوف» (علشان باقي الأجهزة تعرف) وبيروح لسلة المحذوفات 30 يوم
+            function removeToTrash(tx, opts) {
+                const at = Math.max(nowMs(), CarSync.stamp(tx) + 1);
+                transactions = transactions.filter((t) => t.id !== tx.id);
+                tombs[tx.id] = at;
+                trash = CarSync.cleanTrash([{ tx: tx, at: at }].concat(trash.filter((e) => e.tx.id !== tx.id)), Date.now());
+                syncEnqueue({ kind: 'delete', id: tx.id, at: at }, opts);
             }
+            function deleteTransaction(id) {
+                const tx = transactions.find((t) => t.id === id);
+                if (!tx) return;
+                removeToTrash(tx, { noFlush: true });
+                saveTransactions(); saveTombs(); saveTrash();
+                syncFlush();
+                updateUI();
+                showToast('تم حذف المصروف', { label: 'تراجع', fn: () => restoreFromTrash(id) });
+            }
+            function restoreFromTrash(id) {
+                const e = trash.find((x) => x.tx.id === id);
+                if (!e) return;
+                const tx = Object.assign({}, e.tx, { updatedAt: Math.max(nowMs(), e.at + 1, (e.tombAt || 0) + 1, CarSync.stamp(e.tx) + 1) });
+                trash = trash.filter((x) => x.tx.id !== id);
+                delete tombs[id];
+                transactions = sortByDateDesc(transactions.filter((t) => t.id !== id).concat([tx]));
+                saveTransactions(); saveTombs(); saveTrash();
+                syncEnqueue({ kind: 'upsert', tx: tx });
+                updateUI();
+                renderTrashModal();
+                showToast('تم رجوع المصروف');
+            }
+            const trashModal = $('trashModal');
+            function trashLabel(tx) {
+                const cat = CAT[tx.category] ? CAT[tx.category].label : '';
+                return (CARS[tx.car] || '') + ' • ' + cat + (tx.title ? ' • ' + tx.title : '');
+            }
+            function renderTrashModal() {
+                const box = $('trashList');
+                box.innerHTML = '';
+                if (trash.length === 0) {
+                    const p = document.createElement('p');
+                    p.className = 'text-sm text-slate-400 text-center py-6';
+                    p.textContent = 'السلة فاضية';
+                    box.appendChild(p);
+                    return;
+                }
+                trash.forEach((e) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between gap-3 bg-slate-50 rounded-2xl px-3 py-2.5';
+                    const info = document.createElement('div');
+                    info.className = 'text-right min-w-0';
+                    const l1 = document.createElement('div');
+                    l1.className = 'text-sm font-bold text-slate-700 truncate';
+                    l1.textContent = trashLabel(e.tx);
+                    const l2 = document.createElement('div');
+                    l2.className = 'text-xs text-slate-400';
+                    l2.textContent = fmt(e.tx.amount) + ' جنيه' + (e.tx.date ? ' • ' + formatDate(e.tx.date) : '');
+                    info.appendChild(l1); info.appendChild(l2);
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'shrink-0 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-xl px-3 py-2';
+                    btn.textContent = 'رجّعه';
+                    btn.addEventListener('click', () => restoreFromTrash(e.tx.id));
+                    row.appendChild(info); row.appendChild(btn);
+                    box.appendChild(row);
+                });
+            }
+            function openTrashModal() { renderTrashModal(); trashModal.classList.remove('hidden'); trashModal.classList.add('flex'); }
+            function closeTrashModal() { trashModal.classList.add('hidden'); trashModal.classList.remove('flex'); }
+            function refreshTrashUi() {
+                trash = CarSync.cleanTrash(trash, Date.now());
+                $('trashBtn').classList.toggle('hidden', trash.length === 0);
+                $('trashCount').textContent = trash.length ? '(' + trash.length + ')' : '';
+            }
+            $('trashBtn').addEventListener('click', openTrashModal);
+            $('trashCloseBtn').addEventListener('click', closeTrashModal);
+            trashModal.addEventListener('click', (e) => { if (e.target === trashModal) closeTrashModal(); });
 
             /* ==================== الأحداث ==================== */
             $('carSwitcher').addEventListener('click', (e) => {
@@ -887,12 +1088,13 @@
             $('cancelClearBtn').addEventListener('click', closeClearModal);
             confirmClearModal.addEventListener('click', (e) => { if (e.target === confirmClearModal) closeClearModal(); });
             $('confirmClearBtn').addEventListener('click', () => {
-                transactions.forEach((t) => syncEnqueue({ kind: 'delete', id: t.id }));
+                transactions.slice().forEach((t) => removeToTrash(t, { noFlush: true }));
                 transactions = [];
-                saveTransactions();
+                saveTransactions(); saveTombs(); saveTrash();
+                syncFlush();
                 updateUI();
                 closeClearModal();
-                showToast('تم مسح السجل بالكامل');
+                showToast('تم مسح السجل بالكامل. تقدر ترجّعه من سلة المحذوفات');
             });
             document.addEventListener('keydown', (e) => {
                 if (e.key !== 'Escape') return;
@@ -973,7 +1175,8 @@
                     method: typeof raw.method === 'string' ? raw.method : '',
                     odometer: optNum(raw.odometer),
                     liters: category === 'fuel' ? optNum(raw.liters) : null,
-                    fullTank: category === 'fuel' ? raw.fullTank !== false : false
+                    fullTank: category === 'fuel' ? raw.fullTank !== false : false,
+                    updatedAt: (isFinite(Number(raw.updatedAt)) && Number(raw.updatedAt) > 0) ? Math.floor(Number(raw.updatedAt)) : 0
                 };
             }
             function parseBackupText(text) {
@@ -990,32 +1193,28 @@
                 return a.car === b.car && a.category === b.category && a.amount === b.amount && a.title === b.title &&
                     a.date === b.date && a.method === b.method && (a.odometer || null) === (b.odometer || null);
             }
-            function openRestoreModal() { restoreModal.classList.remove('hidden'); restoreModal.classList.add('flex'); }
+            function openRestoreModal() { $('restoreReplaceBtn').classList.toggle('hidden', syncConfigured()); restoreModal.classList.remove('hidden'); restoreModal.classList.add('flex'); }
             function closeRestoreModal() {
                 restoreModal.classList.add('hidden'); restoreModal.classList.remove('flex');
                 pendingRestore = null; pendingRestoreSource = 'file'; pendingRestoreSettings = null;
             }
+            // الاسترجاع من ملف: اللي اتحذف قبل كده مابيرجعش ولا بيترفع تاني. ومع المزامنة الاستبدال مش متاح (مفيش حاجة بتتمسح من الشيت بالاسترجاع)
             function applyRestore(mode) {
-                const incoming = pendingRestore;
-                const source = pendingRestoreSource;
-                if (!incoming) return;
+                const incomingAll = pendingRestore;
+                if (!incomingAll) return;
                 if (pendingRestoreSettings && pendingRestoreSettings.oilInterval) {
                     CAR_KEYS.forEach((c) => { const n = Number(pendingRestoreSettings.oilInterval[c]); if (n >= 500 && n <= 100000) settings.oilInterval[c] = Math.round(n); });
                     saveSettings();
                 }
+                const split = CarSync.splitTombstoned(incomingAll, tombs);
+                const incoming = split.ok;
+                const blockedN = split.blocked.length;
+                if (syncConfigured() && transactions.length > 0) mode = 'merge';
                 const before = transactions.slice();
-                const incomingIds = new Set(incoming.map((t) => t.id));
-                const localOnly = transactions.filter((t) => !incomingIds.has(t.id));
-                let added = 0, skipped = 0, kept = 0;
+                let added = 0, skipped = 0;
                 if (mode === 'replace') {
                     added = incoming.length;
-                    if (source === 'sheet') {
-                        // الصفوف اللي على الموبايل ومش في الشيت (يعني عمرها ما وصلت) بتفضل زي ما هي
-                        transactions = sortByDateDesc(incoming.slice().concat(localOnly));
-                        kept = localOnly.length;
-                    } else {
-                        transactions = incoming.slice();
-                    }
+                    transactions = incoming.slice();
                 } else {
                     const merged = transactions.slice();
                     for (const tx of incoming) {
@@ -1027,18 +1226,16 @@
                 saveTransactions();
                 updateUI();
                 closeRestoreModal();
-                if (source === 'sheet') {
-                    // اللي فضل على الموبايل ومش في الشيت بيرجع للطابور ويتحاول يترفع تاني
-                    if (mode === 'replace') localOnly.forEach((t) => syncEnqueue({ kind: 'upsert', tx: t }));
-                } else {
-                    // الاسترجاع من ملف مايحذفش أي حاجة من الشيت: بنرفع اللي في النسخة بس، ومفيش أي deletes
-                    const beforeIds = new Set(before.map((t) => t.id));
-                    transactions.forEach((t) => { if (mode === 'replace' || !beforeIds.has(t.id)) syncEnqueue({ kind: 'upsert', tx: t }); });
-                }
-                if (mode === 'merge' && added === 0) showToast('كل المصاريف موجودة بالفعل');
-                else if (mode === 'merge' && skipped > 0) showToast('تم استرجاع ' + countText(added) + ' وتخطي ' + skipped + ' مكررة');
-                else if (kept > 0) showToast('تم استرجاع ' + countText(added) + '، و' + countText(kept) + ' على الموبايل مش في الشيت (هنحاول نرفعهم تاني)');
-                else showToast('تم استرجاع ' + countText(added));
+                // الاسترجاع من ملف مايحذفش أي حاجة من الشيت: بنرفع اللي في النسخة بس، ومفيش أي حذف
+                const beforeIds = new Set(before.map((t) => t.id));
+                transactions.forEach((t) => { if (mode === 'replace' || !beforeIds.has(t.id)) syncEnqueue({ kind: 'upsert', tx: t }, { noFlush: true }); });
+                syncFlush();
+                let msg;
+                if (mode === 'merge' && added === 0) msg = 'كل المصاريف موجودة بالفعل';
+                else if (mode === 'merge' && skipped > 0) msg = 'تم استرجاع ' + countText(added) + ' وتخطي ' + skipped + ' مكررة';
+                else msg = 'تم استرجاع ' + countText(added);
+                if (blockedN > 0) msg += '، وتخطينا ' + countText(blockedN) + ' كنت حذفتهم قبل كده';
+                showToast(msg);
             }
             async function handleRestoreFile(file) {
                 if (!file) return;
@@ -1160,7 +1357,7 @@
             // المصروف اللي الشيت رفضه بيفضل في الطابور، ومايتعادش إرساله مع كل محاولة كل دقيقة
             const SYNC_REJECT_RETRY_MS = 30 * 60 * 1000;
             // رابط الشيت الجاهز داخل التطبيق (يتحط وقت البناء): لا يفيد وحده، كل طلب يحتاج كلمة سر أو كود ربط
-            const BUILTIN_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxVoIbAcjJrFBK5DFVgpkIamKP1db0Xk6lR9w3fQr1yRYC3oN3Iy80viv9riw9ebAY/exec';
+            const BUILTIN_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyyx9UsXwIFzhzRi2-5qxEfm6Gh6QA5JOiLOxxSkwoxB1XWKQHMaoWHtR38o2tN2M6PpA/exec';
             const MIN_PASSWORD_LENGTH = 8;
             const SYNC_BATCH = 100;
             const SYNC_TIMEOUT_MS = 40000;
@@ -1260,18 +1457,32 @@
             }
             function forSheet(t) {
                 return { id: t.id, car: t.car, category: t.category, amount: t.amount, title: t.title || '', date: t.date || '', method: t.method || '',
-                    odometer: t.odometer || null, liters: t.category === 'fuel' ? (t.liters || null) : null, fullTank: t.category === 'fuel' ? t.fullTank !== false : false };
+                    odometer: t.odometer || null, liters: t.category === 'fuel' ? (t.liters || null) : null, fullTank: t.category === 'fuel' ? t.fullTank !== false : false,
+                    updatedAt: CarSync.stamp(t) };
             }
             function opId(op) { return op.kind === 'upsert' ? op.tx.id : op.id; }
-            function syncEnqueue(op) {
+            function syncEnqueue(op, opts) {
                 if (!syncConfigured()) return;
                 const id = opId(op);
                 // أي تعديل أو حذف على المصروف بيلغي الرفض القديم، فالمحاولة الجديدة تروح للشيت فوراً
                 if (syncRejects[id]) { delete syncRejects[id]; persistSyncRejects(); }
                 syncQueue = syncQueue.filter((o) => opId(o) !== id);
-                syncQueue.push(op.kind === 'upsert' ? { kind: 'upsert', tx: forSheet(op.tx) } : { kind: 'delete', id: id });
+                syncQueue.push(op.kind === 'upsert' ? { kind: 'upsert', tx: forSheet(op.tx) } : { kind: 'delete', id: id, at: Number(op.at) || nowMs() });
                 persistSyncQueue();
-                syncFlush();
+                if (!(opts && opts.noFlush)) syncFlush();
+            }
+            function lastUpdateText() {
+                let last = '';
+                try { last = localStorage.getItem(SYNC_LAST_KEY) || ''; } catch (e) {}
+                if (!last) return 'لسه';
+                try {
+                    const d = new Date(last);
+                    if (isNaN(d.getTime())) return 'لسه';
+                    const time = new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit' }).format(d);
+                    const n = new Date();
+                    if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return 'النهاردة ' + time;
+                    return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short' }).format(d) + ' ' + time;
+                } catch (e) { return 'لسه'; }
             }
             function setSyncState(state) {
                 syncState = state;
@@ -1279,10 +1490,10 @@
                 if (!syncConfigured()) { syncStatusEl.classList.add('hidden'); syncStatusEl.classList.remove('flex'); return; }
                 const pending = syncQueue.length;
                 const map = {
-                    saved: ['bg-emerald-500', 'text-slate-500', 'تم الحفظ في الشيت'],
-                    sending: ['bg-amber-400', 'text-slate-500', 'جاري الحفظ في الشيت…'],
-                    offline: ['bg-amber-400', 'text-amber-700', 'في انتظار النت' + (pending ? ' (' + pending + ')' : '')],
-                    error: ['bg-amber-400', 'text-amber-700', 'تعذر الحفظ في الشيت، سنحاول لاحقاً'],
+                    saved: ['bg-emerald-500', 'text-slate-500', 'مربوط ✓ · آخر تحديث ' + lastUpdateText()],
+                    sending: ['bg-amber-400', 'text-slate-500', 'جاري التحديث…'],
+                    offline: ['bg-amber-400', 'text-amber-700', 'مفيش نت، هنحدّث لما يرجع' + (pending ? ' (' + pending + ')' : '')],
+                    error: ['bg-amber-400', 'text-amber-700', 'تعذر التحديث، هنحاول تاني'],
                     auth: ['bg-rose-500', 'text-rose-600', 'الربط محتاج يتجدد، اضغط هنا'],
                     rejected: ['bg-rose-500', 'text-rose-600', syncRejectText()]
                 };
@@ -1301,7 +1512,7 @@
                 if (syncQueue.length > 0 && rejectN === 0) parts.push('بانتظار الحفظ: ' + countText(syncQueue.length));
                 if (rejectN > 0) parts.push(countText(rejectN) + ' مش راجع للشيت: ' + syncRejectReason());
                 if (last) {
-                    try { parts.push('آخر حفظ: ' + new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(last))); } catch (e) {}
+                    try { parts.push('آخر تحديث: ' + new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(last))); } catch (e) {}
                 }
                 syncActiveInfo.textContent = parts.join(' • ');
             }
@@ -1346,8 +1557,10 @@
                         const data = await syncRequest({
                             action: 'sync',
                             upserts: batch.filter((o) => o.kind === 'upsert').map((o) => o.tx),
-                            deletes: batch.filter((o) => o.kind === 'delete').map((o) => o.id)
+                            deletes: batch.filter((o) => o.kind === 'delete').map((o) => o.id),
+                            deleteTimes: batch.filter((o) => o.kind === 'delete').reduce((m, o) => { m[o.id] = Number(o.at) || 0; return m; }, {})
                         });
+                        noteServerTime(data && data.now);
                         // السيرفر الجديد بيرجع قايمة اللي رفضه (rejected). السيرفر القديم مابيرجعهاش،
                         // وفي الحالة دي السلوك زي ما هو: الدفعة كلها بتتشال من الطابور.
                         const rejected = (data && Array.isArray(data.rejected)) ? data.rejected : [];
@@ -1556,7 +1769,10 @@
                     if (syncSheet && validSheetUrl(syncSheet)) localStorage.setItem(SYNC_SHEET_KEY, syncSheet);
                     else { localStorage.removeItem(SYNC_SHEET_KEY); syncSheet = ''; }
                 } catch (e) {}
-                syncQueue = transactions.map((t) => ({ kind: 'upsert', tx: forSheet(t) }));
+                // اللي اتحذف قبل كده مابيترفعش تاني، وسجل الحذف نفسه بيتبعت للشيت
+                const keep = CarSync.splitTombstoned(transactions, tombs).ok;
+                syncQueue = keep.map((t) => ({ kind: 'upsert', tx: forSheet(t) }))
+                    .concat(Object.keys(tombs).map((id) => ({ kind: 'delete', id: id, at: tombs[id] })));
                 persistSyncQueue();
                 closeSyncModal();
                 showToast(successToast);
@@ -1573,7 +1789,7 @@
                 if (!validSyncUrl(url)) { syncSetupError.textContent = 'رابط الشيت غير صحيح. انسخه كما هو.'; syncSetupError.classList.remove('hidden'); return; }
                 syncSaveBtn.disabled = true;
                 syncSaveBtn.textContent = 'جاري الاتصال…';
-                try { await applySyncCredentials(url, token, { silent: false, sheet: sheet }); }
+                try { await applySyncCredentials(url, token, { silent: false, sheet: sheet }); syncAll({ force: true }); }
                 catch (err) { syncSetupError.textContent = syncErrorMessage(err); syncSetupError.classList.remove('hidden'); }
                 syncSaveBtn.disabled = false;
                 syncSaveBtn.textContent = 'حفظ وبدء المزامنة';
@@ -1593,8 +1809,70 @@
                 if (!result.ok) {
                     const err = result.error || {};
                     showToast(err.code === 'bad_url' ? 'رابط الربط غير صالح' : syncErrorMessage(err));
-                }
+                } else { syncAll({ force: true }); }
                 return true;
+            }
+            // سحب التغييرات من الشيت ودمجها (آخر تعديل يكسب). الحذف بيحصل بس لو الشيت سجّله صراحة، مش لمجرد إن المصروف مش موجود فيه
+            let pullBusy = false;
+            let lastPullAt = 0;
+            async function syncPull() {
+                const data = await syncRequest({ action: 'list' });
+                noteServerTime(data && data.now);
+                const remote = (Array.isArray(data.transactions) ? data.transactions : []).map(sanitizeTransaction).filter(Boolean);
+                const rts = Array.isArray(data.tombstones) ? data.tombstones : [];
+                const res = CarSync.merge(transactions, tombs, remote, rts, nowMs());
+                const changed = res.added + res.updated + res.removed > 0;
+                transactions = sortByDateDesc(res.transactions);
+                tombs = res.tombs;
+                if (res.trashed.length) {
+                    const ids = new Set(res.trashed.map((e) => e.tx.id));
+                    trash = CarSync.cleanTrash(res.trashed.map((e) => ({ tx: e.tx, at: Date.now(), tombAt: e.at })).concat(trash.filter((e) => !ids.has(e.tx.id))), Date.now());
+                }
+                res.push.forEach((id) => {
+                    const tx = transactions.find((t) => t.id === id);
+                    if (tx) syncEnqueue({ kind: 'upsert', tx: tx }, { noFlush: true });
+                });
+                res.pushDel.forEach((d) => {
+                    if (!syncQueue.some((o) => o.kind === 'delete' && o.id === d.id)) syncEnqueue({ kind: 'delete', id: d.id, at: d.at }, { noFlush: true });
+                });
+                saveTransactions(); saveTombs(); saveTrash();
+                if (changed || res.trashed.length) updateUI(); else refreshTrashUi();
+                return { added: res.added, updated: res.updated, removed: res.removed };
+            }
+            // دورة كاملة: يبعت اللي مستني، وبعدين يسحب الجديد. بتشتغل عند فتح التطبيق، ولما ترجع له، وكل دقيقة
+            async function syncAll(opts) {
+                opts = opts || {};
+                if (!syncConfigured()) return null;
+                if (pullBusy) return null;
+                if (!opts.force && Date.now() - lastPullAt < 15000) { syncFlush(); return null; }
+                await syncFlush();
+                if (syncAuthFailed) { setSyncState('auth'); if (opts.rethrow) throw Object.assign(new Error('bad_token'), { code: 'bad_token' }); return null; }
+                if (navigator.onLine === false) { setSyncState('offline'); if (opts.rethrow) throw Object.assign(new Error('network'), { code: 'network' }); return null; }
+                pullBusy = true;
+                if (opts.force && !opts.quiet) setSyncState('sending');
+                try {
+                    const r = await syncPull();
+                    lastPullAt = Date.now();
+                    try { localStorage.setItem(SYNC_LAST_KEY, new Date().toISOString()); } catch (e) {}
+                    setSyncState(syncRejectIds().length ? 'rejected' : 'saved');
+                    return r;
+                } catch (err) {
+                    if (err.code === 'bad_token') { syncAuthFailed = true; setSyncState('auth'); }
+                    else if (err.code === 'network') setSyncState(navigator.onLine === false ? 'offline' : 'error');
+                    else setSyncState('error');
+                    if (opts.rethrow) throw err;
+                    return null;
+                } finally {
+                    pullBusy = false;
+                    if (syncQueue.length > 0 && syncState === 'saved') syncFlush();
+                }
+            }
+            function pullSummary(r) {
+                const parts = [];
+                if (r.added) parts.push('جبنا ' + countText(r.added));
+                if (r.updated) parts.push('اتحدّث ' + countText(r.updated));
+                if (r.removed) parts.push('اتشال ' + countText(r.removed) + ' اتحذفوا من جهاز تاني');
+                return parts.join('، ');
             }
             async function restoreFromSheet(opts) {
                 opts = opts || {};
@@ -1602,33 +1880,22 @@
                 syncActiveError.classList.add('hidden');
                 syncRestoreBtn.disabled = true;
                 const oldText = syncRestoreBtn.textContent;
-                syncRestoreBtn.textContent = 'جاري التحميل…';
-                let data;
+                syncRestoreBtn.textContent = 'جاري التحديث…';
+                let r;
                 try {
-                    data = await syncRequest({ action: 'list' });
+                    r = await syncAll({ force: true, rethrow: true });
                 } catch (err) {
-                    if (afterLogin) showToast('تم الربط، لكن تعذر تحميل المصاريف. جرّب «استرجاع من الشيت» بعد شوية');
+                    if (afterLogin) showToast('تم الربط، لكن تعذر التحديث. جرّب «حدّث دلوقتي» بعد شوية');
                     else { syncActiveError.textContent = syncErrorMessage(err); syncActiveError.classList.remove('hidden'); }
-                    if (err.code === 'bad_token') { syncAuthFailed = true; setSyncState('auth'); }
                     return;
                 } finally {
                     syncRestoreBtn.disabled = false;
                     syncRestoreBtn.textContent = oldText;
                 }
-                const valid = (Array.isArray(data.transactions) ? data.transactions : []).map(sanitizeTransaction).filter(Boolean);
-                if (valid.length === 0) {
-                    if (afterLogin) showToast('تم الربط. لسه مفيش مصاريف في الشيت');
-                    else { syncActiveError.textContent = 'لسه مفيش مصاريف في الشيت.'; syncActiveError.classList.remove('hidden'); }
-                    return;
-                }
+                if (!r) return;
                 closeSyncModal();
-                pendingRestore = valid;
-                pendingRestoreSettings = null;
-                pendingRestoreSource = 'sheet';
-                if (transactions.length === 0) { applyRestore('replace'); return; }
-                $('restoreModalTitle').textContent = 'استرجاع من الشيت';
-                restoreModalText.textContent = 'وجدنا ' + countText(valid.length) + ' في الشيت. تحب ترجّعهم إزاي؟';
-                openRestoreModal();
+                const sum = pullSummary(r);
+                showToast(afterLogin ? (sum ? 'تم الربط. ' + sum : 'تم الربط. لسه مفيش مصاريف جديدة') : (sum || 'كل حاجة متحدّثة'));
             }
             function disconnectSync() {
                 if (!syncDisconnectArmed) { syncDisconnectArmed = true; syncDisconnectBtn.textContent = 'تأكيد فصل المزامنة؟'; return; }
@@ -1640,7 +1907,10 @@
             }
 
             syncOpenBtn.addEventListener('click', openSyncModal);
-            syncStatusEl.addEventListener('click', () => { if (syncState === 'auth' || syncState === 'rejected') openSyncModal(); });
+            syncStatusEl.addEventListener('click', () => {
+                if (syncState === 'auth' || syncState === 'rejected') { openSyncModal(); return; }
+                syncAll({ force: true }).then((r) => { if (r) { const sum = pullSummary(r); showToast(sum || 'كل حاجة متحدّثة'); } });
+            });
             syncSaveBtn.addEventListener('click', connectSync);
             syncLoginBtn.addEventListener('click', loginWithPassword);
             syncLoginPasswordInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loginWithPassword(); } });
@@ -1661,10 +1931,10 @@
             syncModal.addEventListener('click', (e) => { if (e.target === syncModal) closeSyncModal(); });
             document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !syncModal.classList.contains('hidden')) closeSyncModal(); });
 
-            window.addEventListener('online', () => syncFlush());
-            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncFlush(); });
+            window.addEventListener('online', () => syncAll({ force: true, quiet: true }));
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncAll(); });
             window.addEventListener('offline', () => { if (syncConfigured()) setSyncState('offline'); });
-            setInterval(() => { syncFlush(); }, 60000);
+            setInterval(() => { syncAll({ force: true, quiet: true }); }, 60000);
 
             // تشغيل التطبيق
             loadAll();
@@ -1675,7 +1945,7 @@
                 const fromHash = await consumeSyncHash();
                 if (fromHash) return;
                 setSyncState(syncQueue.length > 0 ? (navigator.onLine === false ? 'offline' : 'sending') : 'saved');
-                syncFlush();
+                syncAll({ force: true });
             })();
         })();
     </script>
